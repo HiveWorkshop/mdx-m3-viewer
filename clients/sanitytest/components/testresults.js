@@ -11,7 +11,7 @@ import blpSanityTest from '../../../src/utils/blp/sanitytest';
 import ddsSanityTest from '../../../src/utils/dds/sanitytest';
 
 export default class TestResults extends Component {
-  constructor(parser) {
+  constructor(parser, modelTypes, modelProps) {
     super();
 
     this.nodes = [];
@@ -63,7 +63,12 @@ export default class TestResults extends Component {
     let results;
 
     if (isMdlx) {
-      results = mdlxSanityTest(parser);
+      if (modelTypes.length) {
+        createElement({ textContent: `Tested as: ${modelTypes.join(', ')}`, container });
+        createElement({ tagName: 'hr', container });
+      }
+
+      results = mdlxSanityTest(parser, modelProps);
     } else if (isBlp) {
       results = blpSanityTest(parser);
     } else if (isDds) {

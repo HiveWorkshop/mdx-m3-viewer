@@ -1,5 +1,6 @@
 import { basename, extname } from "../../../src/common/path";
 import War3Map from "../../../src/parsers/w3x/map";
+import { isModelType, typesToProps } from "../../../src/utils/mdlx/sanitytest/modelprops";
 import Component from "../../shared/component";
 import Toggle from "../../shared/components/toggle";
 import { createElement, hideElement, showElement } from "../../shared/domutils";
@@ -15,6 +16,10 @@ export default class SanityTester extends Component {
 
     this.tests = [];
     this.visibleTest = null;
+
+    // The types that all models are tested as, and the properties they stand for.
+    this.modelTypes = [];
+    this.modelProps = {};
 
     // Tests header
     let testsHeader = createElement({ className: 'tests-header', container: this.container });
@@ -272,20 +277,40 @@ export default class SanityTester extends Component {
     }
   }
 
+  setModelTypes(list) {
+    let types = list.split(',').map((type) => type.trim().toLowerCase()).filter((type) => type !== '');
+
+    for (let type of types) {
+      if (!isModelType(type)) {
+        this.logger.error(`Unknown model type "${type}", ignoring it`);
+      }
+    }
+
+    this.modelTypes = [...new Set(types.filter(isModelType))];
+    this.modelProps = typesToProps(this.modelTypes);
+  }
+
   /**
    * Used by the Hiveworkshop to test resources.
    * 
-   * file=url&file=url2&override[path]=url3
+   * file=url&file=url2&override[path]=url3&types=unit,hero
+   *
+   * The types are what the models are supposed to be, which decides what they are tested for.
+   * They also apply to files that are loaded later, and can be given without any file.
+   * Without them, the tests guess based on the model itself.
+   * The supported types are in sanitytest/modelprops.ts.
    */
   loadAPI(api) {
     if (api !== '') {
+      this.setModelTypes(new URLSearchParams(api).get('types') || '');
+
       let files = [];
       let overrides = new Map();
 
       for (let param of api.slice(1).split('&')) {
         let [key, value] = param.split('=');
 
-        if (value !== undefined) {
+        if (value !== undefined && key !== 'types') {
           // Test also overrides.
           files.push(value);
 

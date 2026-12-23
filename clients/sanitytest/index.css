@@ -305,3 +305,26 @@ table {
 .pointer {
     cursor: pointer;
 }
+
+/* Stack everything when there's no space for columns. */
+@media (max-width: 800px) {
+    .client {
+        height: auto;
+        grid-template-rows: auto auto auto 60vh auto 85vh;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "tests-header" "tests" "results-header" "results" "viewer-and-mdl-header" "viewer-and-mdl";
+    }
+
+    .tests {
+        max-height: 25vh;
+    }
+
+    .results-header {
+        flex-wrap: wrap;
+        padding: 5px;
+    }
+
+    .results-header h1 {
+        width: 100%;
+    }
+}

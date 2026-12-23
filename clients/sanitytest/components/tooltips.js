@@ -16,10 +16,6 @@ To fix it, add a keyframe at the beginning of the animation.
 `;
   } else if (message.includes('has the same frame')) { // Track 7 has the same frame 1267 as track 6
     return 'Remove one of the keyframes.'
-  } else if (message === 'Missing the Origin attachment point') { // Missing the Origin attachment point
-    return `Missing the Origin attachment stops many in-game effects from attaching to models.
-
-Not relevant to portraits and special effects.`;
   } else if (message.includes('is not in global sequence')) { // Track 17 at frame 4577 is not in global sequence 2
     return `This keyframe uses a global sequence, but its frame is outside of the global sequence's range.`;
   } else if (message === 'Missing "Stand" sequence') { // Missing "Stand" sequence

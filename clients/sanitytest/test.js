@@ -48,7 +48,7 @@ export default class Test {
       console.log(e);
     }
 
-    this.results = new TestResults(this.parser);
+    this.results = new TestResults(this.parser, tester.modelTypes, tester.modelProps);
 
     if (isMdlx) {
       this.mdl = new MdlView(this.parser);
