@@ -61,6 +61,16 @@ export const replaceableIds = new Set([
   37,
 ]);
 
+export function getReplaceableName(replaceableId: number): string {
+  if (replaceableId === 1) {
+    return 'team color';
+  } else if (replaceableId === 2) {
+    return 'team glow';
+  } else {
+    return `replaceable ID ${replaceableId}`;
+  }
+}
+
 export const animatedTypeNames = new Map([
   // Layer
   ['KMTF', 'Texture ID'],
@@ -183,7 +193,7 @@ export function getObjectTypeName(object: MdlxType): string {
   } else if (object instanceof FaceEffect) {
     return 'FaceEffect';
   } else if (object instanceof Animation) {
-    return <string>animatedTypeNames.get(object.name);
+    return animatedTypeNames.get(object.name) || object.name;
   } else {
     console.warn('Unknown object type', object);
     return 'Unknown';
@@ -207,12 +217,10 @@ export function getObjectName(object: MdlxType, index: number): string {
     }
 
     if (object instanceof Texture) {
-      if (object.replaceableId === 1) {
-        name += ' - Team color';
-      } else if (object.replaceableId === 2) {
-        name += ' - Team glow';
-      } else if (object.replaceableId > 0) {
-        name += ` - Replaceable ID ${object.replaceableId}`;
+      if (object.replaceableId > 0) {
+        const replaceable = getReplaceableName(object.replaceableId);
+
+        name += ` - ${replaceable[0].toUpperCase()}${replaceable.slice(1)}`;
       }
     }
   }
@@ -259,7 +267,7 @@ export function testObjects<T extends MdlxType>(data: SanityTestData, objects: T
 
 export function testAndGetReference<T extends MdlxType>(data: SanityTestData, objects: T[], index: number, typeNameIfError: string): T | undefined {
   if (index >= 0 && index < objects.length) {
-    data.addReference(objects[index]);
+    data.addReference(objects[index], index);
 
     return objects[index];
   } else {
@@ -278,8 +286,14 @@ export function testReference<T extends MdlxType>(data: SanityTestData, objects:
  * Get all of the texture indices referenced by a layer.
  */
 export function getTextureIds(layer: Layer): number[] {
+  const flipbooks = layer.flipbookAnims;
+
+  if (layer.textureIds.length > 1 || flipbooks[0]) {
+    return unique(layer.textureIds.flatMap((id, i) => flipbooks[i] && flipbooks[i].values.length ? flipbooks[i].values.map((value) => value[0]) : [id]));
+  }
+
   for (const animation of layer.animations) {
-    if (animation.name === 'KMTF') {
+    if (animation.name === 'KMTF' && animation.values.length) {
       return unique(animation.values.map((value) => value[0]));
     }
   }
@@ -312,6 +326,12 @@ function testVertexSkinning(data: SanityTestData, vertex: number, bone: number, 
  * Test geoset skinning.
  */
 export function testGeosetSkinning(data: SanityTestData, geoset: Geoset): void {
+  // A model having no bones at all is also valid.
+  // I don't know if the skinning information in that case can be anything whatsoever, or if there are rules.
+  if (!data.model.bones.length) {
+    return;
+  }
+
   if (data.model.version > 800 && geoset.skin.length) {
     data.assertWarning(geoset.vertexGroups.length === 0, 'This geoset has both skin/weights and vertex groups');
 
@@ -353,34 +373,30 @@ export function testGeosetSkinning(data: SanityTestData, geoset: Geoset): void {
       }
     }
   } else {
-    // A model having no bones at all is also valid.
-    // I don't know if the skinning information in that case can be anything whatsoever, or if there are rules.
-    if (data.model.bones.length) {
-      const vertexGroups = geoset.vertexGroups;
-      const matrixGroups = geoset.matrixGroups;
-      const matrixIndices = geoset.matrixIndices;
-      const slices = [];
+    const vertexGroups = geoset.vertexGroups;
+    const matrixGroups = geoset.matrixGroups;
+    const matrixIndices = geoset.matrixIndices;
+    const slices = [];
 
-      for (let i = 0, l = matrixGroups.length, k = 0; i < l; i++) {
-        slices.push(matrixIndices.subarray(k, k + matrixGroups[i]));
-        k += matrixGroups[i];
-      }
+    for (let i = 0, l = matrixGroups.length, k = 0; i < l; i++) {
+      slices.push(matrixIndices.subarray(k, k + matrixGroups[i]));
+      k += matrixGroups[i];
+    }
 
-      for (let i = 0, l = vertexGroups.length; i < l; i++) {
-        const slice = slices[vertexGroups[i]];
+    for (let i = 0, l = vertexGroups.length; i < l; i++) {
+      const slice = slices[vertexGroups[i]];
 
-        if (slice) {
-          for (const bone of slice) {
-            testVertexSkinning(data, i, bone, false);
-          }
+      if (slice) {
+        for (const bone of slice) {
+          testVertexSkinning(data, i, bone, false);
+        }
+      } else {
+        const vertexGroup = vertexGroups[i];
+
+        if (vertexGroup === 255) {
+          data.addSevere(`Vertex ${i}: Not attached to anything`);
         } else {
-          const vertexGroup = vertexGroups[i];
-
-          if (vertexGroup === 255) {
-            data.addSevere(`Vertex ${i}: Not attached to anything`);
-          } else {
-            data.addSevere(`Vertex ${i}: Attached to vertex group ${vertexGroup} which does not exist`);
-          }
+          data.addSevere(`Vertex ${i}: Attached to vertex group ${vertexGroup} which does not exist`);
         }
       }
     }
@@ -423,13 +439,18 @@ export function cleanNode(node: SanityTestNode): void {
     const child = nodes[i];
 
     if (child.type === 'node') {
-      if (child.errors || child.severe || child.warnings || child.unused || (child.uses !== undefined && !child.uses)) {
-        cleanNode(child);
-      } else {
+      cleanNode(child);
+
+      // The messages of a node can all be missing if there were too many of their kind.
+      if (!hasMessages(child) && child.uses !== 0) {
         nodes.splice(i, 1);
       }
     }
   }
+}
+
+function hasMessages(node: SanityTestNode): boolean {
+  return node.nodes.some((child) => child.type !== 'node' || hasMessages(child));
 }
 
 export function getAnimation(object: AnimatedObject, name: string): Animation | undefined {
@@ -453,67 +474,3 @@ export function testExtent(data: SanityTestData, extent: Extent): void {
 
   data.pop();
 }
-
-/*
-let attachmentNames = new Set([
-    'chest',
-    'feet',
-    'foot',
-    'hand',
-    'head',
-    'origin',
-    'overhead',
-    'sprite',
-    'weapon',
-]);
-
-let attachmentQualifiers = new Set([
-    'alternate',
-    'left',
-    'mount',
-    'right',
-    'rear',
-    'smart',
-    'first',
-    'second',
-    'third',
-    'fourth',
-    'fifth',
-    'sixth',
-    'small',
-    'medium',
-    'large',
-    'gold',
-    'rallypoint',
-    'eattree',
-]);
-
-function testAttachmentName(attachment) {
-    let tokens = attachment.node.name.toLowerCase().trim().split(/\s+/),
-        valid = true;
-
-    if (tokens.length > 1) {
-        let names = attachmentNames,
-            firstToken = tokens[0],
-            lastToken = tokens[tokens.length - 1];
-
-        if (!names.has(tokens[0]) || lastToken !== 'ref') {
-            valid = false;
-        }
-
-        if (tokens.length > 2) {
-            let qualifiers = attachmentQualifiers;
-
-            for (let i = 1, l = tokens.length - 1; i < l; i++) {
-                if (!qualifiers.has(tokens[i])) {
-                    valid = false;
-                }
-            }
-        }
-    } else {
-        valid = false;
-    }
-
-    return valid;
-}
-*/

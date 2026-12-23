@@ -115,7 +115,7 @@ function testSequenceTracks(data: SanityTestData, indices: number[], sequence: n
   const firstFrame = frames[firstIndex];
 
   // Missing the opening track for a specific sequence can cause bugged warping with negative interpolations.
-  if (interpolationType !== InterpolationType.DontInterp && firstFrame !== start) {
+  if (interpolationType > InterpolationType.Linear && firstFrame !== start) {
     const firstValue = values[firstIndex];
     const lastValue = values[lastIndex];
 

@@ -1,7 +1,9 @@
 import Model from '../../../parsers/mdlx/model';
 import SanityTestData, { SanityTestMessage, SanityTestNode } from './data';
 import { testObjects, cleanNode } from './utils';
-import { testHeader, testSequences, testGlobalSequence, testTextures, testMaterial, testGeoset, testGeosetAnimation, testBone, testLight, testAttachments, testPivotPoints, testParticleEmitter, testParticleEmitter2, testParticleEmitterPopcorn, testRibbonEmitter, testEventObject, testCamera, testFaceEffect, testBindPose } from './testers';
+import { ModelProps } from './modelprops';
+import { testDecayVisibility, testAttachmentNaming, testCollisionShapesPresence, testCollisionShapesForUnit, testWalkFastConvention, testCanonicalSequences, testWorkerSequences, testMorphSequences } from './hivetesters';
+import { testHeader, testSequences, testGlobalSequence, testTextures, testMaterial, testGeoset, testGeosetAnimation, testBone, testLight, testAttachments, testPivotPoints, testParticleEmitter, testParticleEmitter2, testParticleEmitterPopcorn, testRibbonEmitter, testEventObject, testCameras, testFaceEffect, testBindPose } from './testers';
 
 export interface SanityTestResult {
   type: string;
@@ -14,9 +16,14 @@ export interface SanityTestResult {
 
 /**
  * Run a sanity test on the model and return the results.
+ *
+ * The Hive's PHP sanity checker is the reference for what is reported, and how.
+ *
+ * props is what the model is declared to be, see typesToProps.
+ * Without it, the tests that depend on it guess based on the model itself.
  */
-export default function sanityTest(model: Model): SanityTestResult {
-  const data = new SanityTestData(model);
+export default function sanityTest(model: Model, props: ModelProps = {}): SanityTestResult {
+  const data = new SanityTestData(model, props);
 
   // Run the tests.
   testHeader(data);
@@ -41,13 +48,22 @@ export default function sanityTest(model: Model): SanityTestResult {
 
   testObjects(data, model.ribbonEmitters, testRibbonEmitter);
   testObjects(data, model.eventObjects, testEventObject);
-  testObjects(data, model.cameras, testCamera);
+  testCameras(data);
   testObjects(data, model.collisionShapes);
 
   if (model.version > 800) {
     testObjects(data, model.faceEffects, testFaceEffect);
     testBindPose(data);
   }
+
+  testDecayVisibility(data);
+  testAttachmentNaming(data);
+  testCollisionShapesPresence(data);
+  testCollisionShapesForUnit(data);
+  testWalkFastConvention(data);
+  testCanonicalSequences(data);
+  testWorkerSequences(data);
+  testMorphSequences(data);
 
   const root = data.stack[0];
 
@@ -65,6 +81,8 @@ export default function sanityTest(model: Model): SanityTestResult {
       }
     }
   }
+
+  nodes.push(...data.getRepeatMessages());
 
   return { type: 'node', nodes, errors, severe, warnings, unused };
 }
