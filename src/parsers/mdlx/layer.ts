@@ -54,8 +54,25 @@ function modeToString(m: FilterMode): string {
 export default class Layer extends AnimatedObject {
   filterMode = FilterMode.None;
   flags = Flags.None;
-  textureIds: number[] = [];
+  /**
+   * The texture of each of the layer's slots.
+   *
+   * Before version 1100 a layer has one slot.
+   * Since then it has one per PBR map: diffuse, normals, ORM, emissive, team color, environment.
+   */
+  textureIds: number[] = [-1];
+  /**
+   * The KMTF animation of each slot that has one.
+   *
+   * @since 1100
+   */
   flipbookAnims: { [key: number]: Animation } = {};
+  /**
+   * The ID of the shader, which replaced the shader name materials had before.
+   *
+   * @since 1100
+   */
+  shaderId = 0;
   textureAnimationId = -1;
   coordId = 0;
   alpha = 1;
@@ -87,41 +104,47 @@ export default class Layer extends AnimatedObject {
     this.coordId = stream.readUint32();
     this.alpha = stream.readFloat32();
 
-    // Note that even though these fields were introduced in versions 900 and 1000 separately, the game does not offer backwards compatibility.
-    if (version > 800) {
+    if (version >= 900) {
       this.emissiveGain = stream.readFloat32();
+    }
+
+    if (version >= 1000) {
       stream.readFloat32Array(this.fresnelColor);
       this.fresnelOpacity = stream.readFloat32();
       this.fresnelTeamColor = stream.readFloat32();
     }
-    if(version > 1000){
-      var hdFlag = stream.readUint32();
-      var numTextures = stream.readUint32();
-      this.readV1100TextureSlots(stream, numTextures);
 
-    } else {
-      this.readAnimations(stream, size - (stream.index - start));
+    const end = start + size;
+
+    if (version >= 1100) {
+      this.shaderId = stream.readUint32();
+      this.readTextureSlots(stream, end);
     }
 
-    if((stream.index-start) < size){
-      this.readAnimations(stream, size - (stream.index - start));
-    }
+    this.readAnimations(stream, end - stream.index);
   }
 
-	readV1100TextureSlots(stream: BinaryStream, numTextures: number){
+  /**
+   * Reads the texture slots, which replace the texture ID the layer itself holds.
+   */
+  readTextureSlots(stream: BinaryStream, end: number): void {
+    const count = stream.readUint32();
 
-		for(var i = 0; i<numTextures && i<6; i++){
-      var pos = stream.index;
-			var animOrTextureId = stream.readUint32();
-			if(1024<animOrTextureId){
-        const anim = this.readAndGetAnimation(stream, "KMTF");
-        this.flipbookAnims[i] = anim;
-			} else {
-				const textureSlot = stream.readUint32();
-        this.textureIds[i] = animOrTextureId;
-			}
-		}
-	}
+    for (let i = 0; i < count; i++) {
+      this.textureIds[i] = stream.readInt32();
+      stream.skip(4); // The slot's semantic, which isn't reliable. The position is what identifies the slot.
+
+      if (stream.index + 4 <= end) {
+        const tag = stream.readBinary(4);
+
+        stream.skip(-4);
+
+        if (tag === 'KMTF') {
+          this.flipbookAnims[i] = this.readMdxAnimation(stream);
+        }
+      }
+    }
+  }
 
   writeMdx(stream: BinaryStream, version: number): void {
     stream.writeUint32(this.getByteLength(version));
@@ -132,9 +155,11 @@ export default class Layer extends AnimatedObject {
     stream.writeUint32(this.coordId);
     stream.writeFloat32(this.alpha);
 
-    // See note above in readMdx.
-    if (version > 800) {
+    if (version >= 900) {
       stream.writeFloat32(this.emissiveGain);
+    }
+
+    if (version >= 1000) {
       stream.writeFloat32Array(this.fresnelColor);
       stream.writeFloat32(this.fresnelOpacity);
       stream.writeFloat32(this.fresnelTeamColor);
@@ -270,9 +295,12 @@ export default class Layer extends AnimatedObject {
   override getByteLength(version: number): number {
     let size = 28 + super.getByteLength();
 
-    // See note above in readMdx.
-    if (version > 800) {
-      size += 24;
+    if (version >= 900) {
+      size += 4;
+    }
+
+    if (version >= 1000) {
+      size += 20;
     }
 
     return size;

@@ -7,7 +7,7 @@ const animationMap : { [key: string] : any} = {
   KMTE: ['EmissiveGain', FloatAnimation],
   KFC3: ['FresnelColor', Vector3Animation],
   KFCA: ['FresnelOpacity', FloatAnimation],
-  KFTC: ['FresnelTeamColor', UintAnimation],
+  KFTC: ['FresnelTeamColor', FloatAnimation],
   // TextureAnimation
   KTAT: ['Translation', Vector3Animation],
   KTAR: ['Rotation', Vector4Animation],
@@ -27,6 +27,11 @@ const animationMap : { [key: string] : any} = {
   KLBI: ['AmbIntensity', FloatAnimation],
   KLBC: ['AmbColor', Vector3Animation],
   KLAV: ['Visibility', FloatAnimation],
+  KLSS: ['ShadowCastingStart', FloatAnimation],
+  KLSE: ['ShadowCastingEnd', FloatAnimation],
+  KLQF: ['QuadraticFalloff', FloatAnimation],
+  KLLF: ['LinearFalloff', FloatAnimation],
+  KLDA: ['Damping', FloatAnimation],
   // Attachment
   KATV: ['Visibility', FloatAnimation],
   // ParticleEmitter
@@ -64,6 +69,11 @@ const animationMap : { [key: string] : any} = {
   KCTR: ['Translation', Vector3Animation],
   KTTR: ['Translation', Vector3Animation],
   KCRL: ['Rotation', FloatAnimation],
+  KCVS: ['Visibility', FloatAnimation],
+  // The tags of the depth of field animations are stored reversed.
+  IDUF: ['FocusDistance', FloatAnimation],
+  ELAF: ['FocalLength', FloatAnimation],
+  PTSF: ['FStop', FloatAnimation],
 };
 
 // A map from MDX animation tags to their equivalent MDL tokens, and the implementation objects.

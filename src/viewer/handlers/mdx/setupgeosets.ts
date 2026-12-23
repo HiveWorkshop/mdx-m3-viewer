@@ -145,9 +145,8 @@ export default function setupGeosets(model: MdxModel, geosets: MdlxGeoset[]): vo
         model.geosets.push(vGeoset);
 
         const material = model.materials[geoset.materialId];
-        const isHd = material.shader === 'Shader_HD_DefaultUnit';
 
-        if (isHd) {
+        if (material.isHd) {
           model.batches.push(new Batch(model.batches.length, vGeoset, material, skinType, true));
         } else {
           for (const layer of material.layers) {

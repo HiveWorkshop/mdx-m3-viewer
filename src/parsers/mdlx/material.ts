@@ -12,30 +12,37 @@ export const enum Flags {
 }
 
 /**
+ * The names of the shaders that layers refer to by ID since version 1100.
+ */
+const shaderNames: { [key: number]: string } = {
+  0: 'Shader_SD_Legacy',
+  1: 'Shader_HD_DefaultUnit',
+  2: 'Shader_SD_FixedFunction',
+  24: 'Shader_HD_Crystal',
+};
+
+/**
  * A material.
  */
 export default class Material {
   priorityPlane = 0;
   flags = Flags.None;
   /** 
+   * Since version 1100 this isn't stored, and is instead named after the shader of the layers.
+   *
    * @since 900
    */
   shader = '';
   layers: Layer[] = [];
-  realSize: number = 20;
 
   readMdx(stream: BinaryStream, version: number): void {
-    const start = stream.index;
-    this.realSize = stream.readUint32(); // Don't care about the size.
+    stream.readUint32(); // Don't care about the size.
 
     this.priorityPlane = stream.readInt32();
     this.flags = stream.readUint32();
 
     if (version > 800 && version < 1100) {
       this.shader = stream.read(80);
-    } else {
-      // this.shader = "Shader_SD_FixedFunction";
-      //this.shader = "Shader_HD_DefaultUnit";
     }
 
     stream.skip(4); // LAYS
@@ -47,8 +54,13 @@ export default class Material {
       this.layers.push(layer);
     }
 
-    if(1000 < version && 1 < this.layers[0].textureIds.length){
-      this.shader = "Shader_HD_DefaultUnit";
+    if (version >= 1100) {
+      // The legacy shader is what materials with no shader name use.
+      const layer = this.layers.find((layer) => layer.shaderId !== 0 && shaderNames[layer.shaderId]);
+
+      if (layer) {
+        this.shader = shaderNames[layer.shaderId];
+      }
     }
   }
 
@@ -148,7 +160,6 @@ export default class Material {
       size += layer.getByteLength(version);
     }
 
-    // return size;
-    return this.realSize;
+    return size;
   }
 }

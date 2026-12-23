@@ -7,7 +7,7 @@ import Texture from '../../texture';
 import mdxHandler from './handler';
 import TextureAnimation from './textureanimation';
 import Layer from './layer';
-import Material from './material';
+import Material, { HD_MAPS, isHdShader } from './material';
 import GeosetAnimation from './geosetanimation';
 import replaceableIds from './replaceableids';
 import Bone from './bone';
@@ -127,17 +127,20 @@ export default class MdxModel extends Model {
       const layers = [];
 
       for (const layer of material.layers) {
-        for(let i = 0; i < layer.textureIds.length; i++) {
+        // The slots past the first are maps only the HD shader samples, so there's nothing to draw them with otherwise.
+        const slots = isHdShader(material.shader) && layer.textureIds.length >= HD_MAPS ? layer.textureIds.length : 1;
+
+        for (let i = 0; i < slots; i++) {
           const vLayer = new Layer(this, layer, layerId++, i, material.priorityPlane);
           layers.push(vLayer);
           this.layers.push(vLayer);
         }
-        //layerId++; //unsure if the "++" should be here or inside loop...
       }
 
       this.materials.push(new Material(this, material.shader, layers));
 
-      if (material.shader !== '') {
+      // Before version 1100, SD materials with a shader name also come from HD models.
+      if (isHdShader(material.shader) || (parser.version < 1100 && material.shader !== '')) {
         this.hd = true;
       }
     }

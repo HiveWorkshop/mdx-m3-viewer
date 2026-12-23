@@ -13,19 +13,22 @@ export default class AnimatedObject {
     const end = stream.index + size;
 
     while (stream.index < end) {
-      const name = stream.readBinary(4);
-      const animation = new animationMap[name][1]();
-
-      animation.readMdx(stream, name);
-
-      this.animations.push(animation);
+      this.animations.push(this.readMdxAnimation(stream));
     }
   }
 
-  readAndGetAnimation(stream: BinaryStream, name: string): Animation {
-    const animation = new animationMap[name][1]();
+  readMdxAnimation(stream: BinaryStream): Animation {
+    const name = stream.readBinary(4);
+    const entry = animationMap[name];
+
+    if (!entry) {
+      throw new Error(`Unknown animation tag: "${name}"`);
+    }
+
+    const animation = new entry[1]();
 
     animation.readMdx(stream, name);
+
     return animation;
   }
 

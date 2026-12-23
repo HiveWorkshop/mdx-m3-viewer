@@ -39,13 +39,16 @@ export default class Geoset {
    *     Bn is a bone index.
    *     Wn is a weight, which can be normalized with Wn/255.
    *
+   * Since version 1400 the file stores 16 bit elements, which are clamped to 8 bits when read.
+   *
    * @since 900
    */
   skin = new Uint8Array(0);
   uvSets: Float32Array[] = [];
 
   readMdx(stream: BinaryStream, version: number): void {
-    stream.readUint32(); // Don't care about the size.
+    const start = stream.index;
+    const end = start + stream.readUint32();
 
     stream.skip(4); // VRTX
     this.vertices = stream.readFloat32Array(stream.readUint32() * 3);
@@ -82,26 +85,30 @@ export default class Geoset {
       this.sequenceExtents.push(extent);
     }
 
-    // Non-reforged models that come with reforged are saved with version >800, however they don't have TANG and SKIN.
-    if (version > 800) {
-      if (stream.readBinary(4) === 'TANG') {
+    // The rest are optional chunks.
+    // For example, the non-reforged models that come with reforged don't have TANG and SKIN.
+    while (stream.index < end) {
+      const tag = stream.readBinary(4);
+
+      if (tag === 'TANG') {
         this.tangents = stream.readFloat32Array(stream.readUint32() * 4);
+      } else if (tag === 'SKIN') {
+        const count = stream.readUint32();
+
+        if (version >= 1400) {
+          this.skin = Uint8Array.from(stream.readUint16Array(count), (value) => Math.min(value, 255));
+        } else {
+          this.skin = stream.readUint8Array(count);
+        }
+      } else if (tag === 'UVAS') {
+        for (let i = 0, l = stream.readUint32(); i < l; i++) {
+          stream.skip(4); // UVBS
+          this.uvSets.push(stream.readFloat32Array(stream.readUint32() * 2));
+        }
       } else {
-        stream.skip(-4);
+        // The size of an unknown chunk isn't known, so nothing after it can be read.
+        stream.seek(end);
       }
-
-      if (stream.readBinary(4) === 'SKIN') {
-        this.skin = stream.readUint8Array(stream.readUint32());
-      } else {
-        stream.skip(-4);
-      }
-    }
-
-    stream.skip(4); // UVAS
-
-    for (let i = 0, l = stream.readUint32(); i < l; i++) {
-      stream.skip(4); // UVBS
-      this.uvSets.push(stream.readFloat32Array(stream.readUint32() * 2));
     }
   }
 

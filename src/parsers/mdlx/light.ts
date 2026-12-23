@@ -19,23 +19,68 @@ export default class Light extends GenericObject {
   intensity = 0;
   ambientColor = new Float32Array(3);
   ambientIntensity = 0;
+  /**
+   * @since 1300
+   */
+  shadowCasting = 0;
+  /**
+   * @since 1200
+   */
+  shadowIntensity = 0.4;
+  /**
+   * The distances at which casting shadows starts and ends.
+   *
+   * @since 1300
+   */
+  shadowCastingRange = new Float32Array(2);
+  /**
+   * @since 1600
+   */
+  quadraticFalloff = 0.0005;
+  /**
+   * @since 1600
+   */
+  linearFalloff = 0;
+  /**
+   * @since 1600
+   */
+  damping = 0.00001;
 
   constructor() {
     super(0x200);
   }
 
-  override readMdx(stream: BinaryStream): void {
+  override readMdx(stream: BinaryStream, version: number): void {
     const start = stream.index;
     const size = stream.readUint32();
 
     super.readMdx(stream);
 
     this.type = stream.readUint32();
+
+    if (version >= 1300) {
+      this.shadowCasting = stream.readUint32();
+    }
+
     stream.readFloat32Array(this.attenuation);
     stream.readFloat32Array(this.color);
     this.intensity = stream.readFloat32();
     stream.readFloat32Array(this.ambientColor);
     this.ambientIntensity = stream.readFloat32();
+
+    if (version >= 1200) {
+      this.shadowIntensity = stream.readFloat32();
+    }
+
+    if (version >= 1300) {
+      stream.readFloat32Array(this.shadowCastingRange);
+    }
+
+    if (version >= 1600) {
+      this.quadraticFalloff = stream.readFloat32();
+      this.linearFalloff = stream.readFloat32();
+      this.damping = stream.readFloat32();
+    }
 
     this.readAnimations(stream, size - (stream.index - start));
   }

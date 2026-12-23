@@ -14,16 +14,25 @@ export default class Camera extends AnimatedObject {
   targetPosition = new Float32Array(3);
 
   readMdx(stream: BinaryStream): void {
-    const size = stream.readUint32();
+    const start = stream.index;
+    const sizeAndVariant = stream.readUint32();
+    const size = sizeAndVariant & 0xffffff;
+    const variant = sizeAndVariant >>> 24;
 
     this.name = stream.read(80);
     stream.readFloat32Array(this.position);
     this.fieldOfView = stream.readFloat32();
     this.farClippingPlane = stream.readFloat32();
     this.nearClippingPlane = stream.readFloat32();
+
+    // These variants have an additional vector, which the game ignores.
+    if (variant === 1 || variant === 2) {
+      stream.skip(12);
+    }
+
     stream.readFloat32Array(this.targetPosition);
 
-    this.readAnimations(stream, size - 120);
+    this.readAnimations(stream, size - (stream.index - start));
   }
 
   writeMdx(stream: BinaryStream): void {

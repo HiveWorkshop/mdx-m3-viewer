@@ -37,7 +37,7 @@ type MdlObject = Geoset | GeosetAnimation | Bone | Light | Helper | Attachment |
 export default class Model {
   /**
    * 800 for Warcraft 3: RoC and TFT.
-   * >800 for Warcraft 3: Reforged.
+   * >800 for Warcraft 3: Reforged, where the latest is 1800.
    */
   version = 800;
   name = '';
@@ -229,8 +229,14 @@ export default class Model {
 
   /**
    * Save the model as MDX.
+   *
+   * Only the layouts up to version 1000 can be written.
    */
   saveMdx(): Uint8Array {
+    if (this.version > 1000) {
+      throw new Error(`Saving version ${this.version} as MDX is not supported`);
+    }
+
     const stream = new BinaryStream(new ArrayBuffer(this.getByteLength()));
 
     stream.writeBinary('MDLX');
